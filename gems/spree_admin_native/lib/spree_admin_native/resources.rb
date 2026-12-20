@@ -31,7 +31,7 @@ module SpreeAdminNative
   #   # Elsewhere (a fork, an extension), in any load order:
   #   SpreeAdminNative.resources.configure('menu_items') { |r| r.field :badge, :string }
   module Resources
-    TYPES = %w[string text integer decimal boolean date datetime enum url email color json reference image file link readonly].freeze
+    TYPES = %w[string text integer decimal boolean date datetime enum url email color json blocks reference image file link readonly].freeze
 
     # Never exposed, whatever a registration says.
     SECRET = /password|token|secret|digest|encrypted|api_key|salt|otp|private_key|credentials|stream_key|signed_payload|jwt|cvv/i.freeze
@@ -90,7 +90,7 @@ module SpreeAdminNative
         when :boolean then blank?(value) ? nil : ActiveModel::Type::Boolean.new.cast(value)
         when :date then blank?(value) ? nil : Date.iso8601(value.to_s.strip)
         when :datetime then blank?(value) ? nil : Time.zone.iso8601(value.to_s.strip)
-        when :json then value.is_a?(String) ? (blank?(value) ? nil : JSON.parse(value)) : value
+        when :json, :blocks then value.is_a?(String) ? (blank?(value) ? nil : JSON.parse(value)) : value
         when :reference
           value = value['id'] || value[:id] if value.respond_to?(:key?)
           blank?(value) ? nil : value.to_s
@@ -532,7 +532,7 @@ module SpreeAdminNative
       end
 
       def list_attrs
-        @list || resolved_fields.reject { |f| %i[json text].include?(f.type) }.first(3).map(&:name)
+        @list || resolved_fields.reject { |f| %i[json blocks text].include?(f.type) }.first(3).map(&:name)
       end
 
       def search_attrs

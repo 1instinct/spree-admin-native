@@ -341,7 +341,7 @@ module SpreeAdminNative
             next
           end
           value = nil if value == '' && f.type != :string && f.type != :text
-          if f.type == :json && value.is_a?(String) && value.present?
+          if %i[json blocks].include?(f.type) && value.is_a?(String) && value.present?
             begin
               value = JSON.parse(value)
             rescue JSON::ParserError
