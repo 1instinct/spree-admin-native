@@ -25,6 +25,8 @@ export default function MoreLayout() {
       <Stack.Screen name="admin/[key]/index" options={{ title: '', headerLargeTitle: true }} />
       <Stack.Screen name="admin/[key]/[id]" options={{ title: '' }} />
       <Stack.Screen name="admin/[key]/new" options={{ title: 'New' }} />
+      {/* A block content field's editor; the screen sets its title from the field. */}
+      <Stack.Screen name="admin/blocks" options={{ title: '' }} />
       <Stack.Screen
         name="admin/pick"
         options={{

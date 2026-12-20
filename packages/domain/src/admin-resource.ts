@@ -27,6 +27,8 @@ export const ADMIN_FIELD_TYPES = [
   'email',
   'color',
   'json',
+  /** Gem 0.8: a block document, `{ version, blocks: [{ id, type, data }] }` (see `admin-blocks`). */
+  'blocks',
   'reference',
   'image',
   /** Gem 0.5: an attached file, read as `{ url, filename, content_type, byte_size }`. */

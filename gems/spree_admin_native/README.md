@@ -460,6 +460,45 @@ r.field :link, :link, label: 'Links to', url: :url, kind: :item_class, id: :item
 The built-in `spree_taxons` lookup (title `pretty_name`, subtitle `permalink`, search `name`)
 makes `taxon` links work without registering taxons.
 
+### Block content fields
+
+New in 0.8. A JSON column that holds a block document (an article, a page, a landing section)
+gets a full-screen block editor in the app instead of a JSON text box:
+
+```ruby
+r.field :content, :blocks, options: %w[paragraph heading list quote image gallery embed code
+                                         divider callout table button product]
+```
+
+1. The value is `{ "version": 1, "blocks": [{ "id": "…", "type": "paragraph", "data": { … } }] }`,
+   the shape Editor.js saves, so a web editor and the app can share one column. Writes take the
+   same shape (an object, or JSON text); the gem stores it as it is, so validate and sanitise it
+   in the model.
+1. `options` lists the block types the app offers in its insert menu (default: all of them).
+   Blocks of other types are kept and shown as "Not editable here", never dropped.
+1. Block data, with inline text as HTML limited to `b i u s a[href] code mark br`:
+
+   | Type        | `data`                                                                   |
+   | ----------- | ------------------------------------------------------------------------ |
+   | `paragraph` | `{ text }`                                                               |
+   | `heading`   | `{ text, level }`, level 2 to 4                                          |
+   | `list`      | `{ style: 'ordered' \| 'unordered', items: [text] }`                     |
+   | `quote`     | `{ text, caption }`                                                      |
+   | `image`     | `{ url, alt, caption, width: 'normal' \| 'wide' \| 'full' }`             |
+   | `gallery`   | `{ images: [{ url, alt, caption }], columns }`, 2 to 4 columns           |
+   | `embed`     | `{ service, source, embed, caption }`: the page URL and its player URL   |
+   | `code`      | `{ code, language }`                                                     |
+   | `divider`   | `{}`                                                                     |
+   | `callout`   | `{ title, message, tone: 'info' \| 'success' \| 'warning' \| 'danger' }` |
+   | `table`     | `{ with_headings, content: [[text]] }`                                   |
+   | `button`    | `{ text, url, style: 'primary' \| 'secondary' }`                         |
+   | `product`   | `{ slug }`                                                               |
+
+1. Photos in image and gallery blocks are uploaded with `POST resources/uploads` and stored by
+   the URL it returns, so they stay unattached blobs: don't purge unattached blobs on a schedule
+   if your hosts use block fields.
+1. An app release without the block editor shows the field read-only, as JSON.
+
 ## Inbox
 
 New in 0.7. Conversations with customers, kept by the host (web chat, email…) and answered from

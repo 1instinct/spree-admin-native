@@ -7,6 +7,10 @@ import {
   adminFile,
   adminLink,
   adminReference,
+  type BlockDocument,
+  blockDocument,
+  blockSummary,
+  isBlockDocument,
   isWritableField,
   linkKinds,
 } from '@instincts/spree-domain';
@@ -29,7 +33,10 @@ export interface AttachmentDraft {
  * a boolean, the chosen option's key, a reference or an attachment); `payload` turns it into what
  * the store takes, and only changed fields are sent on save.
  */
-export type Draft = string | boolean | AdminReference | AttachmentDraft | AdminLink | null;
+export type Draft = string | boolean | AdminReference | AttachmentDraft | AdminLink | BlockDocument | null;
+
+/** A block field's draft (gem 0.8): the document being edited. */
+export const isBlocksDraft = (draft: Draft | undefined): draft is BlockDocument => isBlockDocument(draft);
 
 export const isAttachment = (draft: Draft | undefined): draft is AttachmentDraft =>
   typeof draft === 'object' && draft !== null && 'signedId' in draft;
@@ -104,6 +111,7 @@ export type EditorKind =
   | 'image'
   | 'file'
   | 'link'
+  | 'blocks'
   | 'readonly';
 
 export function editorKind(field: AdminField): EditorKind {
@@ -126,6 +134,7 @@ export function editorKind(field: AdminField): EditorKind {
     case 'image':
     case 'file':
     case 'link':
+    case 'blocks':
       return field.type;
     default:
       return 'readonly';
@@ -205,6 +214,8 @@ export function initialDraft(field: AdminField, value: unknown): Draft {
     }
     case 'link':
       return adminLink(value);
+    case 'blocks':
+      return blockDocument(value);
     default:
       return value === null || value === undefined ? '' : typeof value === 'object' ? '' : String(value);
   }
@@ -222,7 +233,8 @@ export function defaultDrafts(fields: AdminField[]): Drafts {
 const isEmpty = (draft: Draft) =>
   draft === null ||
   (typeof draft === 'string' && draft.trim() === '') ||
-  (isLinkDraft(draft) && (draft.kind === 'url' ? !draft.url?.trim() : !draft.id));
+  (isLinkDraft(draft) && (draft.kind === 'url' ? !draft.url?.trim() : !draft.id)) ||
+  (isBlocksDraft(draft) && draft.blocks.length === 0);
 
 /** What the store takes for a draft. Call only on a draft that passed `validateDraft`. */
 export function payload(field: AdminField, draft: Draft): unknown {
@@ -240,6 +252,7 @@ export function payload(field: AdminField, draft: Draft): unknown {
       ? { kind: 'url', url: draft.url?.trim() ?? '' }
       : { kind: draft.kind, id: draft.id };
   }
+  if (kind === 'blocks') return isBlocksDraft(draft) ? draft : null;
   if (kind === 'reference') return draft && typeof draft === 'object' && 'id' in draft ? draft.id : null;
   if (kind === 'enum') {
     if (typeof draft !== 'string') return null;
@@ -413,6 +426,7 @@ export function displayValue(field: AdminField | undefined, value: unknown): str
     return option?.label ?? humanize(String(value));
   }
   if (kind === 'reference') return adminReference(value)?.title ?? '—';
+  if (kind === 'blocks') return blockSummary(blockDocument(value)).text;
   if (kind === 'file') return adminFile(value)?.filename ?? '—';
   if (kind === 'link') {
     const link = adminLink(value);

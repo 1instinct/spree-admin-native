@@ -3,6 +3,12 @@ import {
   type AdminReference,
   type AdminResource,
   adminFile,
+  BLOCK_INFO,
+  blockDocument,
+  blockPlainText,
+  blockSummary,
+  blockTypesFor,
+  isBlockType,
   linkKinds,
 } from '@instincts/spree-domain';
 import { radius, space } from '@instincts/spree-ui';
@@ -13,12 +19,14 @@ import { Button, TextField } from '@/components/primitives';
 import { Text } from '@/components/text';
 import { useTheme } from '@/theme/theme';
 import { fileSummary, useAttachmentUpload } from './attachments';
+import { forgetBlockEditor, openBlockEditor } from './blocks/channel';
 import { forgetPick, openReferencePicker } from './picker';
 import {
   type Draft,
   displayValue,
   editorKind,
   isAttachment,
+  isBlocksDraft,
   isHexColor,
   isLinkDraft,
   isoFromLocal,
@@ -48,6 +56,7 @@ export function FieldEditor(props: FieldEditorProps) {
   const kind = editorKind(field);
   if (kind === 'image') return editable ? <EditableImageField {...props} /> : <ImageField {...props} />;
   if (kind === 'file') return <FileField {...props} />;
+  if (kind === 'blocks') return <BlocksField {...props} />;
   if (!editable || kind === 'readonly') return <ReadOnlyField {...props} />;
   switch (kind) {
     case 'boolean':
@@ -660,6 +669,79 @@ function ReferenceField({ field, draft, onChange, error, types }: FieldEditorPro
         </Text>
         <Text tone="muted">›</Text>
       </Pressable>
+      <ErrorText text={error} />
+      <Hint text={field.hint} />
+    </View>
+  );
+}
+
+/**
+ * A block content field (gem 0.8): how much is there, the first few blocks as a preview, and Edit
+ * content, which opens the full-screen block editor. Its edits land in this field's draft.
+ */
+function BlocksField({ field, draft, value, editable, onChange, error }: FieldEditorProps) {
+  const { colors } = useTheme();
+  const doc = editable && isBlocksDraft(draft) ? draft : blockDocument(value);
+  const request = useRef<string | null>(null);
+  const change = useRef(onChange);
+  change.current = onChange;
+  useEffect(
+    () => () => {
+      if (request.current) forgetBlockEditor(request.current);
+    },
+    [],
+  );
+  const open = () => {
+    if (request.current) forgetBlockEditor(request.current);
+    request.current = openBlockEditor({
+      label: field.label,
+      doc,
+      types: blockTypesFor(field),
+      onChange: (next) => change.current(next),
+    });
+  };
+  const preview = doc.blocks.slice(0, 3);
+  return (
+    <View style={{ gap: space[2] }}>
+      <FieldLabel field={field} />
+      <View
+        style={{
+          gap: space[2],
+          padding: space[3],
+          borderRadius: radius.card,
+          borderWidth: 1,
+          borderColor: error ? colors.critical : colors.line,
+          backgroundColor: colors.surface,
+        }}
+      >
+        <Text size="footnote" tone="muted">
+          {blockSummary(doc).text}
+        </Text>
+        {preview.map((block) => (
+          <Text
+            key={block.id}
+            numberOfLines={2}
+            font={block.type === 'heading' ? 'uiSemibold' : 'ui'}
+            tone={blockPlainText(block) ? 'ink' : 'muted'}
+          >
+            {blockPlainText(block) || (isBlockType(block.type) ? BLOCK_INFO[block.type].label : block.type)}
+          </Text>
+        ))}
+        {doc.blocks.length > preview.length ? (
+          <Text size="footnote" tone="muted">
+            and {doc.blocks.length - preview.length} more
+          </Text>
+        ) : null}
+      </View>
+      {editable ? (
+        <Button
+          size="small"
+          variant="tonal"
+          title={doc.blocks.length ? 'Edit content' : 'Write content'}
+          accessibilityLabel={`Edit ${field.label}`}
+          onPress={open}
+        />
+      ) : null}
       <ErrorText text={error} />
       <Hint text={field.hint} />
     </View>

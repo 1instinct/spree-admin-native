@@ -1,4 +1,5 @@
 export * from './address';
+export * from './admin-blocks';
 export * from './admin-link';
 export * from './admin-resource';
 export * from './admin-tree';
